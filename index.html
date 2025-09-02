@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Survey App</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; }
+    #app { max-width: 600px; margin: auto; }
+    input, select, textarea { width: 100%; margin: 5px 0; padding: 8px; }
+    button { margin: 5px 0; padding: 10px; }
+    .response { border: 1px solid #ccc; padding: 10px; margin: 10px 0; }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <h1>Survey App</h1>
+    <div id="survey"></div>
+    <h2>Collected Responses</h2>
+    <div id="responses"></div>
+  </div>
+
+  <script>
+    const survey = [
+      { id: "name", question: "What is your name?", type: "text" },
+      { id: "age", question: "How old are you?", type: "number" },
+      { id: "gender", question: "Gender", type: "select", options: ["Male", "Female", "Other"] },
+      { id: "notes", question: "Notes", type: "textarea" },
+      { id: "photo", question: "Take a photo", type: "file" }
+    ];
+
+    function renderSurvey() {
+      const surveyDiv = document.getElementById('survey');
+      surveyDiv.innerHTML = '';
+      survey.forEach(q => {
+        const wrapper = document.createElement('div');
+        wrapper.innerHTML = `<label>${q.question}</label>`;
+        if (q.type === 'select') {
+          const select = document.createElement('select');
+          select.id = q.id;
+          q.options.forEach(opt => {
+            const option = document.createElement('option');
+            option.value = opt; option.textContent = opt;
+            select.appendChild(option);
+          });
+          wrapper.appendChild(select);
+        } else if (q.type === 'textarea') {
+          wrapper.innerHTML += `<textarea id="${q.id}"></textarea>`;
+        } else if (q.type === 'file') {
+          wrapper.innerHTML += `<input type="file" id="${q.id}" accept="image/*" capture="camera" />`;
+        } else {
+          wrapper.innerHTML += `<input type="${q.type}" id="${q.id}" />`;
+        }
+        surveyDiv.appendChild(wrapper);
+      });
+      const saveBtn = document.createElement('button');
+      saveBtn.textContent = "Save Response";
+      saveBtn.onclick = saveResponse;
+      surveyDiv.appendChild(saveBtn);
+    }
+
+    function saveResponse() {
+      const response = { timestamp: new Date().toISOString() };
+      survey.forEach(q => {
+        if (q.type === 'file') {
+          const fileInput = document.getElementById(q.id);
+          if (fileInput.files.length > 0) {
+            const reader = new FileReader();
+            reader.onload = () => {
+              response[q.id] = reader.result;
+              saveToStorage(response);
+            };
+            reader.readAsDataURL(fileInput.files[0]);
+          }
+        } else {
+          response[q.id] = document.getElementById(q.id).value;
+        }
+      });
+      if (!response.photo) saveToStorage(response);
+    }
+
+    function saveToStorage(response) {
+      const responses = JSON.parse(localStorage.getItem('responses') || '[]');
+      responses.push(response);
+      localStorage.setItem('responses', JSON.stringify(responses));
+      renderResponses();
+    }
+
+    function renderResponses() {
+      const responsesDiv = document.getElementById('responses');
+      const responses = JSON.parse(localStorage.getItem('responses') || '[]');
+      responsesDiv.innerHTML = '';
+      responses.forEach((res, idx) => {
+        const div = document.createElement('div');
+        div.className = 'response';
+        div.innerHTML = `<strong>Response ${idx + 1}</strong><br/>` +
+          survey.map(q => `<em>${q.question}:</em> ${res[q.id] || ''}<br/>`).join('') +
+          (res.photo ? `<img src="${res.photo}" style="max-width:100px"/>` : '');
+        responsesDiv.appendChild(div);
+      });
+    }
+
+    renderSurvey();
+    renderResponses();
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js');
+    }
+  </script>
+</body>
+</html>
